@@ -114,5 +114,5 @@ def check_label(calories: float, nutrients: dict[str, float]) -> str | None:
     slack = max(40, calories * 0.2)
     if low - slack <= calories <= high + slack:
         return None
-    return (f"Protein, carbs, and fat add up to about {round(high)} kcal but calories are {round(calories)}. "
+    return (f"Protein, carbs, and fat add up to about {round(high)} cal but calories are {round(calories)}. "
             "Check the numbers against the label (alcohol can also explain a gap).")
