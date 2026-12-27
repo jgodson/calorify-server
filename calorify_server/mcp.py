@@ -53,6 +53,11 @@ NUTRIENT_SCHEMA = {
     "properties": {key: {"type": "number", "minimum": 0, "description": f"{label}, {unit}"}
                    for key, (label, unit) in NUTRIENTS.items()},
 }
+EDITABLE_NUTRIENT_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "properties": {key: {"type": ["number", "null"], "minimum": 0, "description": f"{label}, {unit} (null clears)"}
+                   for key, (label, unit) in NUTRIENTS.items()},
+}
 FOOD_FIELDS = {
     "name": {"type": "string", "description": "Food name without the brand"},
     "brand": {"type": "string"},
@@ -155,10 +160,17 @@ def build_tools(journal: Journal, finder: FoodFinder) -> dict[str, Tool]:
         Tool("restore_entry", "Restore an entry", "Bring back a deleted entry.",
              schema({"entry_id": ENTRY_ID}, ["entry_id"]), lambda args: journal.restore_entry(args["entry_id"])),
         Tool("save_food", "Save a food",
-             "Keep a food for next time without logging it, or correct a saved food by giving its ref and only the "
-             "fields to change. Days already logged keep their numbers.",
-             schema({"ref": {"type": "string", "description": "A saved food's ref (my:...) to change it"},
-                     **FOOD_FIELDS, "estimate": {"type": "boolean"}}),
+             "Keep a food for next time without logging it, or edit a saved food (add/change a barcode, correct "
+             "calories or nutrients, etc.) by giving its ref and only the fields to change. Pass null to clear an "
+             "optional field or nutrient. Days already logged keep their numbers.",
+             schema({"ref": {"type": "string", "description": "A saved food's ref (my:...) to edit it"},
+                     **FOOD_FIELDS,
+                     "brand": {"type": ["string", "null"]},
+                     "barcode": {"type": ["string", "null"], "description": "6 to 14 digits, or null to clear"},
+                     "serving_grams": {"type": ["number", "null"], "exclusiveMinimum": 0},
+                     "serving_millilitres": {"type": ["number", "null"], "exclusiveMinimum": 0},
+                     "nutrients": {**EDITABLE_NUTRIENT_SCHEMA, "description": "Amounts in ONE serving. Pass null to clear a nutrient when editing."},
+                     "estimate": {"type": "boolean"}}),
              lambda args: journal.save_food(without(args, "ref"), args.get("ref")), destructive=True),
         Tool("remove_food", "Remove a saved food", "Stop a saved food from appearing in searches. Logged days don't change.",
              schema({"ref": {"type": "string"}}, ["ref"]), lambda args: {"removed": journal.remove_food(args["ref"])}, destructive=True),

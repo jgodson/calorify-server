@@ -802,12 +802,13 @@ class ServerTests(ServerTestCase):
 
     def test_manual_exercise_entries_sum_with_health_and_sync_both_ways(self):
         # Apple Health daily total from phone + manual entry logged on web both raise the budget.
+        today = self.request("GET", "/api/day")[1]["today"]
         self.request("PUT", "/api/targets", {"calories": 2000})
-        self.request("POST", "/api/sync", {"exercise": [{"day": "2026-12-25", "calories": 220}]})
-        status, added, _ = self.request("POST", "/api/exercise", {"day": "2026-12-25", "calories": 150, "note": "Evening walk"})
+        self.request("POST", "/api/sync", {"exercise": [{"day": today, "calories": 220}]})
+        status, added, _ = self.request("POST", "/api/exercise", {"day": today, "calories": 150, "note": "Evening walk"})
         self.assertEqual((status, added["day"]["exercise"], added["day"]["remaining"]["calories"]), (200, 370, 2370))
 
-        day = self.request("GET", "/api/day?day=2026-12-25")[1]
+        day = self.request("GET", f"/api/day?day={today}")[1]
         self.assertEqual((day["exercise"], day["healthExercise"]), (370, 220))
         self.assertEqual(len(day["exerciseEntries"]), 1)
         self.assertEqual(day["exerciseEntries"][0]["note"], "Evening walk")
@@ -818,20 +819,20 @@ class ServerTests(ServerTestCase):
 
         # Phone-logged manual entry syncs up and deletes cleanly.
         phone_sync = {"exercise_entries": [{
-            "id": "exercise:phone-1", "day": "2026-12-25", "recorded_at": "2026-12-25T15:00:00Z",
+            "id": "exercise:phone-1", "day": today, "recorded_at": f"{today}T15:00:00Z",
             "calories": 100, "note": "Bike ride",
         }]}
         self.assertEqual(self.request("POST", "/api/sync", phone_sync)[:2], (200, {"saved": 1, "deleted": 0, "skipped": []}))
-        self.assertEqual(self.request("GET", "/api/day?day=2026-12-25")[1]["exercise"], 470)
+        self.assertEqual(self.request("GET", f"/api/day?day={today}")[1]["exercise"], 470)
 
         entry_id = added["entry"]["id"]
         self.assertEqual(self.request("DELETE", f"/api/exercise/{entry_id}")[1]["day"]["exercise"], 320)
         self.assertEqual(self.request("POST", "/api/sync", {"deleted": {"exercise_entries": ["exercise:phone-1"]}})[0], 200)
-        self.assertEqual(self.request("GET", "/api/day?day=2026-12-25")[1]["exercise"], 220)
+        self.assertEqual(self.request("GET", f"/api/day?day={today}")[1]["exercise"], 220)
 
         # Agent can log and delete manual exercise over MCP, and it syncs to the phone.
         mcp_log = self.rpc("tools/call", {"name": "log_exercise", "arguments": {
-            "calories": 180, "note": "Rowing", "day": "2026-12-25"}})[1]["result"]
+            "calories": 180, "note": "Rowing", "day": today}})[1]["result"]
         self.assertFalse(mcp_log["isError"])
         logged = json.loads(mcp_log["content"][0]["text"])
         self.assertEqual(logged["day"]["exercise"], 400)
@@ -886,6 +887,38 @@ class ServerTests(ServerTestCase):
         self.assertEqual(status, 200)
         self.assertIsNotNone(me["lastSyncedAt"])
         self.assertEqual(me["lastSyncedBy"], "Jason's iPhone")
+
+    def test_saved_food_barcode_and_nutrients_can_be_edited_cleared_and_removed(self):
+        status, created, _ = self.request("POST", "/api/foods", {
+            "name": "Trail Mix", "brand": "Kirkland", "calories": 160,
+            "nutrients": {"protein": 5, "sodium": 95}, "verified": True,
+        })
+        self.assertEqual(status, 200)
+        food_id = created["ref"].removeprefix("my:")
+
+        # Add a barcode, update calories, clear sodium while keeping protein via MCP save_food.
+        _, edited, _ = self.rpc("tools/call", {
+            "name": "save_food",
+            "arguments": {
+                "ref": created["ref"], "barcode": "0096619756803", "calories": 170,
+                "nutrients": {"sodium": None, "fibre": 3},
+            },
+        })
+        self.assertFalse(edited["result"]["isError"])
+        body = json.loads(edited["result"]["content"][0]["text"])
+        self.assertEqual(body["barcode"], "0096619756803")
+        self.assertEqual(body["calories"], 170)
+        self.assertEqual(body["nutrients"], {"protein": 5, "fibre": 3})
+
+        # Clear barcode via PATCH /api/foods/<id>, then remove via MCP remove_food.
+        status, patched, _ = self.request("PATCH", f"/api/foods/{food_id}", {"barcode": None})
+        self.assertEqual(status, 200)
+        self.assertIsNone(patched["barcode"])
+
+        _, removed, _ = self.rpc("tools/call", {"name": "remove_food", "arguments": {"ref": created["ref"]}})
+        self.assertFalse(removed["result"]["isError"])
+        self.assertEqual(json.loads(removed["result"]["content"][0]["text"])["removed"]["ref"], created["ref"])
+        self.assertIsNone(self.journal.saved_food(food_id))
 
 
 if __name__ == "__main__":

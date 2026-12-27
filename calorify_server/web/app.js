@@ -300,20 +300,37 @@ function addFood(day, chosenMeal) {
 /** Inputs for one serving of a food, and a function that reads them. */
 function foodFields(food) {
   const inputs = {
-    name: h("input", { required: true, maxlength: 200, value: food.name || "" }), brand: h("input", { maxlength: 200, value: food.brand || "" }),
+    name: h("input", { required: true, maxlength: 200, value: food.name || "" }),
+    brand: h("input", { maxlength: 200, value: food.brand || "" }),
+    barcode: h("input", { maxlength: 20, inputmode: "numeric", placeholder: "Optional (6–14 digits)", value: food.barcode || "" }),
     serving_description: h("input", { maxlength: 200, placeholder: "1 bar (40 g)", value: food.serving?.description || "" }),
-    serving_grams: numberInput({ value: food.serving?.grams ?? "" }), calories: numberInput({ required: true, value: food.calories ?? "" }),
+    serving_grams: numberInput({ value: food.serving?.grams ?? "" }),
+    serving_millilitres: numberInput({ value: food.serving?.millilitres ?? "" }),
+    calories: numberInput({ required: true, value: food.calories ?? "" }),
   };
+  const macroIds = new Set(MACROS.map(([id]) => id));
   const macros = MACROS.map(([id, label]) => [id, label, numberInput({ value: food.nutrients?.[id] ?? "" })]);
-  const amount = (input) => (Number.isNaN(input.valueAsNumber) ? null : input.valueAsNumber);
+  const extras = Object.entries(nutrients)
+    .filter(([id]) => id !== "calories" && !macroIds.has(id))
+    .map(([id, { label, unit }]) => [id, `${label} (${unit})`, numberInput({ value: food.nutrients?.[id] ?? "" })]);
+  const amount = (input) => (input.value.trim() === "" || Number.isNaN(input.valueAsNumber) ? null : input.valueAsNumber);
+  const more = extras.length ? h("details", { class: "more", open: extras.some(([id]) => food.nutrients?.[id] !== undefined) },
+    h("summary", {}, "More nutrition"),
+    h("div", { class: "pair" }, extras.map(([, label, input]) => field(label, input)))) : null;
   return [[
-    field("Name", inputs.name), field("Brand", inputs.brand),
-    h("div", { class: "pair" }, field("One serving", inputs.serving_description), field("Weight (g)", inputs.serving_grams)),
+    field("Name", inputs.name),
+    h("div", { class: "pair" }, field("Brand", inputs.brand), field("Barcode", inputs.barcode)),
+    h("div", { class: "pair" }, field("One serving", inputs.serving_description), field("Weight (g)", inputs.serving_grams), field("Volume (mL)", inputs.serving_millilitres)),
     h("div", { class: "pair" }, field("Calories", inputs.calories), macros.map(([, label, input]) => field(`${label} (g)`, input))),
+    more,
   ], () => ({
-    name: inputs.name.value, brand: inputs.brand.value, serving_description: inputs.serving_description.value,
-    serving_grams: amount(inputs.serving_grams), calories: amount(inputs.calories),
-    nutrients: Object.fromEntries(macros.map(([id, , input]) => [id, amount(input)]).filter(([, value]) => value !== null)),
+    name: inputs.name.value, brand: inputs.brand.value, barcode: inputs.barcode.value.trim() || null,
+    serving_description: inputs.serving_description.value,
+    serving_grams: amount(inputs.serving_grams), serving_millilitres: amount(inputs.serving_millilitres),
+    calories: amount(inputs.calories),
+    nutrients: Object.fromEntries([...macros, ...extras]
+      .map(([id, , input]) => [id, amount(input)])
+      .filter(([id, value]) => value !== null || food.nutrients?.[id] !== undefined)),
   })];
 }
 
@@ -1122,9 +1139,9 @@ async function foodsPage() {
   const filter = h("input", { type: "search", placeholder: "Filter your foods", "aria-label": "Filter your foods", autocomplete: "off" });
   const show = () => {
     const wanted = filter.value.trim().toLowerCase();
-    const found = foods.filter((food) => [food.name, food.brand, ...food.aliases].join(" ").toLowerCase().includes(wanted));
+    const found = foods.filter((food) => [food.name, food.brand, food.barcode, ...food.aliases].join(" ").toLowerCase().includes(wanted));
     list.replaceChildren(...(found.length ? found.map((food) => h("li", {}, h("button", { class: "row", onclick: () => editFood(food) },
-      h("span", {}, food.name, food.verified ? h("span", { class: "tag verified" }, "verified") : null, food.estimate ? h("span", { class: "tag" }, "estimate") : null, h("small", {}, [food.brand, food.serving.description].filter(Boolean).join(" · "))),
+      h("span", {}, food.name, food.verified ? h("span", { class: "tag verified" }, "verified") : null, food.estimate ? h("span", { class: "tag" }, "estimate") : null, h("small", {}, [food.brand, food.serving.description, food.barcode].filter(Boolean).join(" · "))),
       h("span", { class: "number" }, whole(food.calories))))) : [h("li", {}, h("p", { class: "soft empty-day" }, foods.length ? "No foods match." : "Foods you or your agent save will show up here."))]));
   };
   filter.addEventListener("input", show);

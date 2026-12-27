@@ -337,13 +337,15 @@ class Journal:
                 current = self.saved_food(ref.removeprefix("my:"))
                 if not ref.startswith("my:") or not current:
                     raise LogError("Only saved foods (refs starting with my:) can be changed.")
+                incoming_nutrients = food.get("nutrients") or {}
+                merged_nutrients = {k: v for k, v in {**current["nutrients"], **incoming_nutrients}.items() if v is not None}
                 merged = {
                     "name": current["name"], "brand": current["brand"], "barcode": current["barcode"],
                     "aliases": current["aliases"], "serving_description": current["serving"]["description"],
                     "serving_grams": current["serving"]["grams"], "serving_millilitres": current["serving"]["millilitres"],
                     "calories": current["calories"], "source": current["source"], "source_url": current["sourceUrl"],
                     "estimate": current["estimate"], "verified": current["verified"], **food,
-                    "nutrients": {**current["nutrients"], **(food.get("nutrients") or {})},
+                    "nutrients": merged_nutrients,
                 }
                 values, food_id = self.food_values(merged), ref.removeprefix("my:")
                 values["updated_at"] = utc_now()
