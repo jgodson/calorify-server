@@ -938,7 +938,7 @@ function heroCard(day, id) {
         target ? [
           bar(eaten, budget, "var(--on)"),
           h("p", { class: "small" }, !day.entryCount ? "No value recorded for this day"
-            : gap > 0 ? `${whole(gap)} cal to target` : gap < 0 ? `${whole(-gap)} cal over target` : "Target reached"),
+            : gap > 0 ? `${whole(gap)} cal left` : gap < 0 ? `${whole(-gap)} cal over` : "Target reached"),
         ] : null),
       cookie(target ? eaten / budget : 0));
   }
