@@ -217,10 +217,31 @@ const mealNow = () => {
 
 function addFood(day, chosenMeal) {
   openDialog("Add food", null, (close) => {
-    const body = h("div", { class: "form" });
-    let searching = 0, timer;
+    const budgetBanner = h("p", { class: "budget-pill", hidden: true });
+    const content = h("div", { class: "form" });
+    const body = h("div", { class: "form" }, budgetBanner, content);
+    let searching = 0, timer, dayBudget = null, updateProjection = null;
+
+    const formatBalance = (left, suffix = "") => {
+      const n = Math.round(left);
+      if (n > 0) return `${whole(n)} kcal left${suffix}`;
+      if (n < 0) return `${whole(-n)} kcal over${suffix}`;
+      return suffix ? `On target${suffix}` : "Hits target";
+    };
+
+    getDay(day).then((infoDay) => {
+      const target = infoDay.targets?.calories;
+      if (!target) return;
+      const left = target + (infoDay.exercise || 0) - infoDay.eaten.calories;
+      dayBudget = { left, isToday: infoDay.day === infoDay.today };
+      budgetBanner.textContent = formatBalance(left, dayBudget.isToday ? " today" : "");
+      budgetBanner.classList.toggle("over", left < 0);
+      budgetBanner.hidden = false;
+      updateProjection?.();
+    }).catch(() => {});
 
     const showSearch = (query = "") => {
+      updateProjection = null;
       const input = h("input", { type: "search", placeholder: "Search foods and menus", "aria-label": "Search foods", autocomplete: "off", value: query });
       const list = h("div", { class: "results", "aria-live": "polite" });
       const run = async (online) => {
@@ -240,7 +261,7 @@ function addFood(day, chosenMeal) {
         } catch (error) { if (mine === searching) list.replaceChildren(h("p", { class: "error" }, error.message)); }
       };
       input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 250); });
-      body.replaceChildren(input, list, h("button", { class: "link", type: "button", onclick: () => showNew(input.value) }, "Enter a new food"));
+      content.replaceChildren(input, list, h("button", { class: "link", type: "button", onclick: () => showNew(input.value) }, "Enter a new food"));
       input.focus();
       run();
     };
@@ -259,9 +280,26 @@ function addFood(day, chosenMeal) {
       if (unit.value !== food.usualUnit && food.usualUnit) quantity.value = 1;
       const meal = mealSelect(chosenMeal || mealNow());
       const [estimateRow, estimate] = checkbox("I'm guessing the amount", false);
+      const preview = h("p", { class: "soft small number" });
       const problem = h("p", { class: "error", role: "alert" });
       const log = h("button", { class: "button main" }, "Log it");
-      body.replaceChildren(h("form", {
+      const updatePreview = () => {
+        const qty = quantity.valueAsNumber;
+        if (!(qty > 0)) { preview.textContent = ""; return; }
+        let servings = qty;
+        if (unit.value === "g" && food.serving.grams) servings = qty / food.serving.grams;
+        else if (unit.value === "oz" && food.serving.grams) servings = (qty * 28.349523125) / food.serving.grams;
+        else if (unit.value === "ml" && food.serving.millilitres) servings = qty / food.serving.millilitres;
+        else if (unit.value === "fl_oz" && food.serving.millilitres) servings = (qty * 29.5735295625) / food.serving.millilitres;
+        const kcal = food.calories * servings;
+        const base = `${whole(kcal)} kcal`;
+        preview.textContent = dayBudget ? `${base} · ${formatBalance(dayBudget.left - kcal, " after")}` : base;
+      };
+      updateProjection = updatePreview;
+      quantity.addEventListener("input", updatePreview);
+      unit.addEventListener("change", updatePreview);
+      updatePreview();
+      content.replaceChildren(h("form", {
         onsubmit: (event) => {
           event.preventDefault();
           const amount = { quantity: quantity.valueAsNumber, unit: unit.value, estimate: estimate.checked || food.estimate };
@@ -274,6 +312,7 @@ function addFood(day, chosenMeal) {
       },
         h("div", {}, h("h3", {}, food.name), h("p", { class: "soft small" }, [food.brand, `${whole(food.calories)} calories per ${food.serving.description}`].filter(Boolean).join(" · "))),
         h("div", { class: "pair" }, field("Amount", quantity), field("Unit", unit), field("Meal", meal)),
+        preview,
         estimateRow, problem,
         h("div", { class: "actions" }, h("button", { class: "button", type: "button", onclick: () => showSearch(query) }, "Back"), log)));
       quantity.focus();
@@ -281,13 +320,14 @@ function addFood(day, chosenMeal) {
     };
 
     const showNew = (name) => {
+      updateProjection = null;
       const [fields, read] = foodFields({ name });
       const quantity = numberInput({ value: 1, required: true });
       const meal = mealSelect(chosenMeal || mealNow());
       const [saveRow, save] = checkbox("Keep this food for next time", true);
       const problem = h("p", { class: "error", role: "alert" });
       const log = h("button", { class: "button main" }, "Log it");
-      body.replaceChildren(h("form", {
+      content.replaceChildren(h("form", {
         onsubmit: (event) => { event.preventDefault(); finish({ ...read(), quantity: quantity.valueAsNumber, save: save.checked, source: "Entered by hand" }, meal.value, log, problem); },
       }, fields, h("div", { class: "pair" }, field("Servings eaten", quantity), field("Meal", meal)), saveRow, problem,
         h("div", { class: "actions" }, h("button", { class: "button", type: "button", onclick: () => showSearch(name) }, "Back"), log)));
