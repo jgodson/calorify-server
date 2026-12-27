@@ -40,7 +40,7 @@ const whole = (value) => Math.round(value).toLocaleString("en-CA");
 const listOf = (words) => new Intl.ListFormat("en-CA", { type: "disjunction" }).format(words);
 const plain = (value) => Number(value.toFixed(2)).toLocaleString("en-CA");
 /** A metric's name, unit and colour. Calories aren't in the server's nutrient list. */
-const info = (id) => ({ ...(id === "calories" ? { label: "Calories", unit: "cal" } : nutrients[id] || { label: id, unit: "" }), colour: COLOURS[id] || "lilac" });
+const info = (id) => ({ ...(id === "calories" ? { label: "Calories", unit: "kcal" } : nutrients[id] || { label: id, unit: "" }), colour: COLOURS[id] || "lilac" });
 /** An amount as the dashboard shows it: whole numbers once they're big enough to need no decimals. */
 const amountOf = (id, value) => (id === "calories" || value >= 100 ? whole(value) : plain(Math.round(value * 10) / 10));
 const withUnit = (id, value) => `${amountOf(id, value)} ${info(id).unit}`;
@@ -197,7 +197,7 @@ function editEntry(entry) {
     },
       h("div", { class: "pair" }, field("Amount", quantity), field("Unit", unit)),
       entry.serving ? h("p", { class: "soft small" }, `One serving is ${entry.serving}.`) : null,
-      h("div", { class: "pair" }, field("Calories", calories), field("Meal", meal)),
+      h("div", { class: "pair" }, field("Calories (kcal)", calories), field("Meal", meal)),
       estimateRow,
       stated.length ? h("details", { class: "more" }, h("summary", {}, "Nutrition"), nutrientList(entry.nutrients, stated)) : null,
       entry.note ? h("p", { class: "small" }, entry.note) : null,
@@ -269,7 +269,7 @@ function addFood(day, chosenMeal) {
     const finish = (item, meal, button, problem) => attempt(button, async () => {
       const result = await api("POST", "/api/entries", { items: [item], meal, day });
       close();
-      toast(result.warnings[0] || `Logged ${result.logged[0].name}, ${whole(result.logged[0].calories)} calories`);
+      toast(result.warnings[0] || `Logged ${result.logged[0].name}, ${whole(result.logged[0].calories)} kcal`);
       draw();
     }, problem);
 
@@ -310,7 +310,7 @@ function addFood(day, chosenMeal) {
           }, meal.value, log, problem);
         },
       },
-        h("div", {}, h("h3", {}, food.name), h("p", { class: "soft small" }, [food.brand, `${whole(food.calories)} calories per ${food.serving.description}`].filter(Boolean).join(" · "))),
+        h("div", {}, h("h3", {}, food.name), h("p", { class: "soft small" }, [food.brand, `${whole(food.calories)} kcal per ${food.serving.description}`].filter(Boolean).join(" · "))),
         h("div", { class: "pair" }, field("Amount", quantity), field("Unit", unit), field("Meal", meal)),
         preview,
         estimateRow, problem,
@@ -361,7 +361,7 @@ function foodFields(food) {
     field("Name", inputs.name),
     h("div", { class: "pair" }, field("Brand", inputs.brand), field("Barcode", inputs.barcode)),
     h("div", { class: "pair" }, field("One serving", inputs.serving_description), field("Weight (g)", inputs.serving_grams), field("Volume (mL)", inputs.serving_millilitres)),
-    h("div", { class: "pair" }, field("Calories", inputs.calories), macros.map(([, label, input]) => field(`${label} (g)`, input))),
+    h("div", { class: "pair" }, field("Calories (kcal)", inputs.calories), macros.map(([, label, input]) => field(`${label} (g)`, input))),
     more,
   ], () => ({
     name: inputs.name.value, brand: inputs.brand.value, barcode: inputs.barcode.value.trim() || null,
@@ -646,10 +646,10 @@ function metricChart(history, id, title, today) {
   const count = daysBetween(history.from, history.to) + 1, isCalories = id === "calories", { label, colour } = info(id);
   const valueOf = (day) => (isCalories ? day.calories : day.nutrients[id]);
   const budgetOf = (day) => (isCalories ? (day.target ? day.target + day.exercise : null) : day.targets?.[id] ?? null);
-  const words = (value) => (isCalories ? `${whole(value)} calories` : withUnit(id, value));
+  const words = (value) => withUnit(id, value);
   const days = history.days.filter((day) => valueOf(day) !== undefined);
   const target = history.targets?.[id];
-  const targetText = target ? (isCalories ? `${whole(target)} kcal` : withUnit(id, target)) : null;
+  const targetText = target ? withUnit(id, target) : null;
   const heading = h("div", { class: "chart-title" },
     h("h2", {}, title),
     targetText ? targetLegend(targetText, Boolean(days.length)) : null);
@@ -671,7 +671,7 @@ function metricChart(history, id, title, today) {
     }),
     target ? s("line", { class: "target", x1: LEFT, x2: WIDTH, y1: y(target), y2: y(target) }) : null,
     dayLabels(history.from, count, x)));
-  card.append(table(["Day", isCalories ? "Calories" : `${label} (${info(id).unit})`, "Target"],
+  card.append(table(["Day", `${label} (${info(id).unit})`, "Target"],
     days.toReversed().map((day) => [dayName(day.day), amountOf(id, valueOf(day)), budgetOf(day) ? amountOf(id, budgetOf(day)) : "–"])));
   return card;
 }
@@ -1008,7 +1008,7 @@ function receiptNote(day, lines, items) {
 }
 
 function showReceipt(day) {
-  const calories = (value) => `${whole(value)} cal`;
+  const calories = (value) => `${whole(value)} kcal`;
   const items = day.meals.reduce((sum, meal) => sum + meal.entries.length, 0), target = day.targets.calories;
   const lines = day.dashboard.filter(({ nutrient }) => nutrient !== "calories")
     .map(({ nutrient }) => ({ id: nutrient, label: info(nutrient).label, value: recorded(day, nutrient), target: day.targets[nutrient] }));
@@ -1102,7 +1102,7 @@ function manageExercise(day) {
     },
       health >= .5 ? h("p", { class: "small soft" }, `Apple Health is already adding +${whole(health)} kcal today. Manual entries add on top — don't count the same workout twice.`) : null,
       list,
-      h("div", { class: "pair" }, field("Calories burned", calories), field("Note", note)),
+      h("div", { class: "pair" }, field("Exercise (kcal)", calories), field("Note", note)),
       problem,
       h("div", { class: "actions" }, h("button", { class: "button", type: "button", onclick: close }, "Done"), save));
   });
@@ -1166,7 +1166,7 @@ async function trendsPage() {
     h("div", { class: "chips", role: "group", "aria-label": "Range" }, [7, 30, 90].map((days) => h("button", { class: "button", "aria-pressed": String(days === range), onclick: () => { store.set("range", days); draw(); } }, `${days} days`))),
     h("div", { class: "stack" },
       h("div", { class: "tiles" },
-        tile("Average calories", history.averageCalories === null ? "–" : whole(history.averageCalories), history.averagedDays ? `${history.averagedDays} logged ${history.averagedDays === 1 ? "day" : "days"}, not counting today` : "No full days logged yet"),
+        tile("Average calories", history.averageCalories === null ? "–" : `${whole(history.averageCalories)} kcal`, history.averagedDays ? `${history.averagedDays} logged ${history.averagedDays === 1 ? "day" : "days"}, not counting today` : "No full days logged yet"),
         tile("Average protein", complete.length ? `${whole(complete.reduce((sum, day) => sum + day.nutrients.protein, 0) / complete.length)} g` : "–", complete.length ? `${complete.length} ${complete.length === 1 ? "day" : "days"} where every food lists it` : "No days where every food lists it"),
         tile("Weight change", change === null ? "–" : `${change > 0 ? "+" : change < 0 ? "−" : ""}${Math.abs(change).toFixed(1)} ${weightUnit()}`, change === null ? "Needs two weigh-ins" : `Since ${dayName(first.day, { month: "short", day: "numeric" })}`)),
       h("div", { class: "columns" }, metrics.map(({ nutrient }) => metricChart(history, nutrient, info(nutrient).label, today)), weightChart(history, "Weight"))),
