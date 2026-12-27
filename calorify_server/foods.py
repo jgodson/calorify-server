@@ -220,7 +220,10 @@ class FoodFinder:
         return result
 
     def search_online(self, query: str, limit: int) -> list[dict]:
-        terms = " ".join(re.findall(r"[\w'&]+", query)[:12])
+        tokens = [token.lower() if token in {"AND", "OR", "NOT"} else token for token in re.findall(r"[\w'&]+", query)[:12]]
+        terms = " ".join(tokens)
+        if not terms:
+            return []
         parameters = urllib.parse.urlencode({"q": terms, "page_size": 30, "langs": "en,fr", "fields": OFF_FIELDS})
         foods: list[dict] = []
         for product in _off_get(f"https://search.openfoodfacts.org/search?{parameters}").get("hits", []):
