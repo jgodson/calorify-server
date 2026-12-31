@@ -8,7 +8,7 @@ A small self-hosted food log. Tell your AI agent what you ate, and see your day 
 - **Restaurant menus** under Settings: built on your server and synced automatically to connected Calorify iPhone apps.
 - **Several people**: each has their own log, weight and targets. Saved foods and menus are shared.
 - **Chat**: floating chat popup on every web page (plus a dedicated Chat tab in the iPhone app and Siri shortcuts) — send text or a nutrition-label photo and your own agent logs it, with photo previews kept across reloads and devices for 24 hours.
-- **Phone sync** at `/api/sync`: the Calorify iPhone app *(coming soon to the App Store)* and this server stay in sync two ways for logged meals, weights, saved foods, restaurant catalogues, targets, dashboard layout and weight unit, plus optional Apple Health weight, nutrition and active energy sync.
+- **Phone sync** at `/api/sync`: the [Calorify iPhone app](https://apps.apple.com/ca/app/calorify/id6852221693) and this server stay in sync two ways for logged meals, weights, saved foods, restaurant catalogues, targets, dashboard layout and weight unit, plus optional Apple Health weight, nutrition and active energy sync.
 
 > **Personal use.** This repository contains code only. Menu data and your log stay on your own server and are never committed here. Run it on your home network or behind a VPN.
 
@@ -56,7 +56,7 @@ Separately, configure your agent's MCP connection with a **Calorify device token
 
 ## Connecting the iPhone app
 
-> **Coming soon:** The Calorify iPhone app is currently in personal daily use and planned for the App Store. In the meantime, the server's web UI works on both desktop and mobile browsers, and any MCP client can log directly to `/mcp`.
+Download [Calorify on the App Store](https://apps.apple.com/ca/app/calorify/id6852221693) (free, no account required). You can also use the server's web UI on desktop and mobile browsers, or log directly via any MCP client at `/mcp`.
 
 In Calorify, connect during initial setup or under **Settings → Your Server** with your server's address and a device token made for the phone. Sync goes both ways: logged meals, weights, saved foods, targets, dashboard layout and weight unit stay in sync across the phone, web page and agent, and restaurant menus built on the server sync to the app automatically. Only changes are sent, and the app catches up the next time it can reach the server.
 
