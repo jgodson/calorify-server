@@ -655,6 +655,62 @@ class ServerTests(ServerTestCase):
         self.assertEqual(self.request("GET", f"/api/sync?since={reply['cursor']}")[1]["weights"], [])
         self.assertEqual(self.request("GET", "/api/sync", headers={"Authorization": "Bearer wrong"})[0], 401)
 
+    def test_phone_sync_updates_server_entry_quantity_and_preserves_legacy_clients(self):
+        status, food, _ = self.request("POST", "/api/foods", {
+            "name": "Rolled Oats",
+            "serving_description": "40 g",
+            "serving_grams": 40,
+            "calories": 150,
+            "nutrients": {"protein": 5, "fibre": 4},
+        })
+        self.assertEqual(status, 200)
+        status, logged_reply, _ = self.request("POST", "/api/entries", {
+            "items": [{"ref": food["ref"], "quantity": 40, "unit": "g"}],
+            "meal": "breakfast",
+            "day": "2026-12-22",
+        })
+        self.assertEqual(status, 200)
+        logged = logged_reply["logged"][0]
+        server_entry_id = f"server:{logged['id']}"
+        synced_entry = next(e for e in self.request("GET", "/api/sync")[1]["entries"] if e["id"] == server_entry_id)
+
+        # Legacy phone payload without quantity/unit/servings only updates meal/calories and preserves 40 g.
+        status, reply, _ = self.request("POST", "/api/sync", {"entries": [{
+            "id": server_entry_id,
+            "day": "2026-12-22",
+            "logged_at": synced_entry["logged_at"],
+            "meal": "snack",
+            "name": "Rolled Oats",
+            "calories": 150,
+            "nutrients": {"protein": 5, "fibre": 4},
+        }]})
+        self.assertEqual((status, reply["saved"], reply["skipped"]), (200, 1, []))
+        after_legacy = next(e for e in self.request("GET", "/api/sync")[1]["entries"] if e["id"] == server_entry_id)
+        self.assertEqual((after_legacy["meal"], after_legacy["quantity"], after_legacy["unit"], after_legacy["servings"]),
+                         ("snack", 40.0, "g", 1.0))
+
+        # Modern phone payload with edited quantity/unit/servings updates them and keeps serving_description.
+        status, reply, _ = self.request("POST", "/api/sync", {"entries": [{
+            "id": server_entry_id,
+            "day": "2026-12-22",
+            "logged_at": synced_entry["logged_at"],
+            "meal": "breakfast",
+            "name": "Rolled Oats",
+            "quantity": 60,
+            "unit": "g",
+            "servings": 1.5,
+            "calories": 225,
+            "nutrients": {"protein": 7.5, "fibre": 6},
+        }]})
+        self.assertEqual((status, reply["saved"], reply["skipped"]), (200, 1, []))
+        after_edit = next(e for e in self.request("GET", "/api/sync")[1]["entries"] if e["id"] == server_entry_id)
+        self.assertEqual(
+            (after_edit["meal"], after_edit["quantity"], after_edit["unit"], after_edit["servings"],
+             after_edit["calories"], after_edit["portion"]),
+            ("breakfast", 60.0, "g", 1.5, 225.0, "40 g"),
+        )
+        self.assertEqual(after_edit["nutrients"], {"protein": 7.5, "fibre": 6.0})
+
     def test_problems_come_back_as_readable_errors(self):
         self.assertEqual(self.request("POST", "/api/entries", b"{")[0], 422)
         self.assertIn("Unknown nutrients", self.request("POST", "/api/foods", {"name": "X", "calories": 1, "nutrients": {"fat": 1}})[1]["error"])

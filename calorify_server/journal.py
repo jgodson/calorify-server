@@ -753,7 +753,7 @@ class Journal:
                         skipped.append({"id": item.get("id") if isinstance(item, dict) else None, "reason": str(error)})
                         continue
                     if row["external_id"].startswith(SERVER_ID):
-                        saved += self._change_from_phone(table, row)
+                        saved += self._change_from_phone(table, row, item)
                         continue
                     changes = ", ".join(f"{key} = excluded.{key}" for key in row if key != "external_id")
                     row = {"id": uuid.uuid4().hex[:12], "person": self.person, "created_at": utc_now(), **row}
@@ -828,7 +828,7 @@ class Journal:
             changed["source"] = row["source"]
         return changed
 
-    def _change_from_phone(self, table: str, row: dict) -> int:
+    def _change_from_phone(self, table: str, row: dict, raw: dict | None = None) -> int:
         """Applies the phone's edit to a food logged here, keeping what the phone doesn't know, such as its source."""
         rows = self.rows(f"SELECT * FROM {table} WHERE person = ? AND id = ?", self.person,
                          row["external_id"].removeprefix(SERVER_ID))
@@ -838,6 +838,12 @@ class Journal:
         changed = {key: row[key] for key in ("day", "meal", "name", "brand") if row[key] != before[key]}
         if whole_seconds(row["logged_at"]) != whole_seconds(before["logged_at"]):
             changed["logged_at"] = row["logged_at"]
+        if raw and raw.get("quantity") is not None and abs(row["quantity"] - before["quantity"]) > 0.001:
+            changed["quantity"] = row["quantity"]
+        if raw and raw.get("unit") is not None and row["unit"] != before["unit"]:
+            changed["unit"] = row["unit"]
+        if raw and raw.get("servings") is not None and abs(row["servings"] - before["servings"]) > 0.001:
+            changed["servings"] = row["servings"]
         if abs(row["calories"] - before["calories"]) > 0.001:
             changed["calories"] = row["calories"]
         if json.loads(row["nutrients"]) != {key: round(value, 3) for key, value in json.loads(before["nutrients"]).items()}:
@@ -943,12 +949,20 @@ class Journal:
             raise LogError(f"meal must be one of: {', '.join(MEALS)}.")
         if not item.get("day"):
             raise LogError("day is required.")
+        quantity = positive(item["quantity"], "quantity") if item.get("quantity") is not None else 1
+        unit = item.get("unit")
+        if unit is not None:
+            if unit not in UNITS:
+                raise LogError(f"unit must be one of: {', '.join(UNITS)}.")
+        else:
+            unit = "serving"
+        servings = positive(item["servings"], "servings") if item.get("servings") is not None else 1
         return {
             "external_id": text(item.get("id"), "id", 300, required=True),
             # The phone's own day: it knows which one the food was eaten on, wherever that was.
             "day": self.day(item["day"]), "logged_at": self._instant(item.get("logged_at"), "logged_at").isoformat(),
             "meal": item["meal"], "name": text(item.get("name"), "name", required=True), "brand": text(item.get("brand"), "brand"),
-            "serving_description": text(item.get("portion"), "portion"), "quantity": 1, "unit": "serving", "servings": 1,
+            "serving_description": text(item.get("portion"), "portion"), "quantity": quantity, "unit": unit, "servings": servings,
             "calories": number(item.get("calories"), "calories", maximum=MAX_CALORIES),
             "nutrients": json.dumps(clean_nutrients(item.get("nutrients"))), "source": text(item.get("source"), "source"),
             "updated_at": utc_now(),
