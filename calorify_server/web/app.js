@@ -1125,36 +1125,61 @@ function weightCard(day) {
     weight ? [h("b", {}, weightText(weight.kg)), h("span", {}, weightTrendText(weight))] : h("span", {}, "Tap to log it"));
 }
 
+function openDatePicker(day, page) {
+  const go = (to) => { location.hash = to === day.today ? `#/${page}` : `#/${page}/${to}`; };
+  const [startYear, startMonth] = day.day.split("-").map(Number);
+  const [todayYear, todayMonth] = day.today.split("-").map(Number);
+  let viewYear = startYear, viewMonth = startMonth;
+
+  openDialog("Choose date", null, (close) => {
+    const monthLabel = h("strong", { class: "cal-month" });
+    const prevBtn = h("button", { class: "round small-round", type: "button", "aria-label": "Previous month", onclick: () => { shift(-1); } }, "‹");
+    const nextBtn = h("button", { class: "round small-round", type: "button", "aria-label": "Next month", onclick: () => { shift(1); } }, "›");
+    const grid = h("div", { class: "cal-grid" });
+    const shift = (delta) => {
+      const next = new Date(Date.UTC(viewYear, viewMonth - 1 + delta, 1));
+      viewYear = next.getUTCFullYear();
+      viewMonth = next.getUTCMonth() + 1;
+      renderMonth();
+    };
+    const renderMonth = () => {
+      monthLabel.textContent = new Intl.DateTimeFormat("en-CA", { month: "long", year: "numeric", timeZone: "UTC" })
+        .format(new Date(Date.UTC(viewYear, viewMonth - 1, 1)));
+      nextBtn.disabled = viewYear > todayYear || (viewYear === todayYear && viewMonth >= todayMonth);
+      const firstWeekday = new Date(Date.UTC(viewYear, viewMonth - 1, 1)).getUTCDay();
+      const daysInMonth = new Date(Date.UTC(viewYear, viewMonth, 0)).getUTCDate();
+      const cells = [];
+      for (let i = 0; i < firstWeekday; i++) cells.push(h("span", { class: "cal-pad", "aria-hidden": "true" }));
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${viewYear}-${String(viewMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const classes = ["cal-day", "number"];
+        if (iso === day.day) classes.push("selected");
+        if (iso === day.today) classes.push("today");
+        const isFuture = iso > day.today;
+        cells.push(h("button", {
+          class: classes.join(" "),
+          type: "button",
+          disabled: isFuture,
+          "aria-current": iso === day.day ? "date" : null,
+          onclick: () => { close(); if (iso !== day.day) go(iso); },
+        }, String(d)));
+      }
+      grid.replaceChildren(...cells);
+    };
+    renderMonth();
+    return h("div", { class: "cal-picker" },
+      h("div", { class: "cal-head" }, prevBtn, monthLabel, nextBtn),
+      h("div", { class: "cal-weekdays", "aria-hidden": "true" }, ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((name) => h("span", {}, name))),
+      grid,
+      day.day === day.today ? null : h("div", { class: "cal-foot" },
+        h("button", { class: "button main", type: "button", onclick: () => { close(); go(day.today); } }, "Jump to today")));
+  });
+}
+
 /** The day's name with arrows to the days either side. Today and Meals share the day, as in the app. */
 function dayBar(day, page) {
   const isToday = day.day === day.today;
   const go = (to) => { location.hash = to === day.today ? `#/${page}` : `#/${page}/${to}`; };
-  const picker = h("input", {
-    type: "date",
-    class: "day-pick-input",
-    value: day.day,
-    max: day.today,
-    "aria-label": "Choose date",
-    onchange: () => { if (picker.value && picker.value !== day.day) go(picker.value); },
-  });
-  const openPicker = () => {
-    if (typeof picker.showPicker === "function") {
-      try { picker.showPicker(); return; } catch {}
-    }
-    openDialog("Choose date", null, (close) => {
-      const input = h("input", { type: "date", value: day.day, max: day.today, required: true });
-      return h("form", {
-        onsubmit: (event) => {
-          event.preventDefault();
-          if (input.value) { close(); go(input.value); }
-        },
-      },
-        field("Date", input),
-        h("div", { class: "actions" },
-          isToday ? h("span") : h("button", { class: "button", type: "button", onclick: () => { close(); go(day.today); } }, "Today"),
-          h("button", { class: "button main" }, "Go")));
-    });
-  };
   const calIcon = s("svg", { viewBox: "0 0 18 18", width: 16, height: 16, "aria-hidden": "true" },
     s("rect", { x: 2, y: 3.5, width: 14, height: 12.5, rx: 2.5, fill: "none", stroke: "currentColor", "stroke-width": 1.8 }),
     s("path", { d: "M2 7.5h14M6 1.8v3M12 1.8v3", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round" }));
@@ -1162,9 +1187,8 @@ function dayBar(day, page) {
     h("button", { class: "round", "aria-label": "Previous day", onclick: () => go(addDays(day.day, -1)) }, "‹"),
     h("div", { class: "day-title" },
       h("h1", {},
-        h("button", { class: "day-pick", type: "button", title: "Jump to a date", onclick: openPicker },
-          dayName(day.day), calIcon),
-        picker),
+        h("button", { class: "day-pick", type: "button", title: "Jump to a date", onclick: () => openDatePicker(day, page) },
+          dayName(day.day), calIcon)),
       isToday ? null : h("a", { class: "back small", href: `#/${page}` }, "Go to today")),
     h("button", { class: "round", "aria-label": "Next day", disabled: day.day >= day.today, onclick: () => go(addDays(day.day, 1)) }, "›"));
 }

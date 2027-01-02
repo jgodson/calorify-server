@@ -76,8 +76,26 @@ main { max-width: 1140px; margin: 0 auto; padding: 16px max(16px, env(safe-area-
 .day-pick:hover { background: var(--card); border-color: var(--outline); box-shadow: 2px 2px 0 var(--outline); }
 .day-pick:active { transform: translate(1px, 1px); box-shadow: none; }
 .day-pick svg { flex: none; color: var(--soft); }
-.day-pick-input { position: absolute; left: 50%; top: 100%; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .bar .back { display: block; font-weight: 600; }
+
+/* Custom calendar date picker modal */
+.cal-picker { display: grid; gap: 14px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cal-month { font-size: 19px; font-weight: 800; }
+.cal-weekdays, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.cal-weekdays span { font-size: 13px; font-weight: 700; color: var(--soft); padding-bottom: 2px; }
+.cal-day {
+  aspect-ratio: 1; min-height: 40px; padding: 0; display: grid; place-items: center;
+  background: var(--page); color: var(--ink); border: 2px solid transparent; border-radius: 12px;
+  font-size: 16px; font-weight: 700; cursor: pointer;
+}
+.cal-day:hover:not(:disabled) { border-color: var(--outline); background: var(--card); box-shadow: 2px 2px 0 var(--outline); }
+.cal-day:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: none; }
+.cal-day.today:not(.selected) { border-color: var(--line); }
+.cal-day.selected { background: var(--sunflower); color: var(--sunflower-ink); border-color: var(--outline); box-shadow: 2px 2px 0 var(--outline); }
+.cal-day:disabled { opacity: .28; cursor: default; background: transparent; }
+.cal-foot { display: flex; justify-content: center; padding-top: 4px; }
+.cal-foot .button { width: 100%; }
 .columns, .stack { display: grid; gap: 18px; align-content: start; min-width: 0; }
 .wide-only { display: none; }
 .narrow-only { display: grid; }
