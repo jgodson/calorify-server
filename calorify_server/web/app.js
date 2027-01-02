@@ -669,8 +669,9 @@ function metricChart(history, id, title, today, note = null) {
       marks.map((mark) => [s("line", { class: "gridline", x1: LEFT, x2: WIDTH, y1: y(mark), y2: y(mark) }), s("text", { x: LEFT - 8, y: y(mark) + 4, "text-anchor": "end" }, amountOf(id, mark))]),
       days.map((day) => {
         const value = valueOf(day), budget = budgetOf(day), index = daysBetween(history.from, day.day), top = y(value), left = x(index) - width / 2, round = Math.min(4, width / 2, BOTTOM - top);
-        const name = `${dayName(day.day, { weekday: "short", month: "short", day: "numeric" })}${day.day === today ? ", so far" : ""}${budget ? `, target ${amountOf(id, budget)}` : ""}`;
-        return s("g", { tabindex: 0, role: "img", "aria-label": `${words(value)}, ${name}`, ...tipEvents(words(value), name) },
+        const headline = budget ? `${amountOf(id, value)} / ${words(budget)}` : words(value);
+        const name = `${dayName(day.day, { weekday: "short", month: "short", day: "numeric" })}${day.day === today ? " · so far" : ""}`;
+        return s("g", { tabindex: 0, role: "img", "aria-label": `${headline}, ${name}`, ...tipEvents(headline, name) },
           s("rect", { class: "hit", x: x(index) - slot / 2, y: TOP, width: slot, height: BOTTOM - TOP }),
           // Going over is only a warning for calories: more protein or fibre can be the point.
           s("path", { class: `column${isCalories && budget && value > budget ? " over" : ""}${width < 9 ? " thin" : ""}`,
