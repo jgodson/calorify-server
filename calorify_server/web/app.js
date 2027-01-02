@@ -707,12 +707,12 @@ function weightChart(history, title, day = null) {
   const showTargetLine = points.length >= 2 && targetValue !== null && targetValue >= minVal - readingSpan * 2 && targetValue <= maxVal + readingSpan * 2;
   const stats = h("div", { class: "trend-stats" },
     trendStatCard({
-      title: "Last weight",
+      title: "Last weigh-in",
       value: latest ? weightText(latest.kg) : "—",
       sub,
       colour: "sky",
       onclick: day ? () => addWeight(day.day) : null,
-      ariaLabel: day ? (latest ? `Last weight ${weightText(latest.kg)}, log a weigh-in` : "Log weight") : null,
+      ariaLabel: day ? (latest ? `Last weigh-in ${weightText(latest.kg)}, log a weigh-in` : "Log weight") : null,
     }),
     trendStatCard({
       title: "Target",
