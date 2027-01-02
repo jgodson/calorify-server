@@ -103,21 +103,24 @@ main { max-width: 1140px; margin: 0 auto; padding: 16px max(16px, env(safe-area-
 
 .card { background: var(--card); border: var(--edge); border-radius: 16px; box-shadow: var(--shadow); padding: 18px; min-width: 0; }
 .card > h2 { margin-bottom: 8px; }
-.chart-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.chart-title { display: grid; gap: 2px; min-width: 0; }
-.chart-head h2 { margin: 0; padding-top: 2px; }
-.target-legend { display: inline-flex; align-items: center; gap: 8px; }
 .target-swatch { display: block; flex: none; overflow: visible; }
-.target-swatch line { stroke: var(--soft); stroke-width: 1.75; stroke-dasharray: 6 4; }
-.weight-badge {
-  display: grid; justify-items: end; gap: 1px; flex: none; padding: 6px 12px;
-  background: var(--sky); color: var(--sky-ink); border: var(--edge); border-radius: 12px;
-  box-shadow: 2px 2px 0 var(--outline); text-align: right; cursor: pointer;
+.target-swatch line { stroke: currentcolor; opacity: .65; stroke-width: 1.75; stroke-dasharray: 5 3; }
+.trend-section { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.trend-head { display: flex; align-items: baseline; gap: 8px; }
+.trend-head h2 { margin: 0; }
+.trend-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.trend-stat {
+  display: grid; align-content: start; gap: 2px; padding: 12px 14px; text-align: left;
+  border-radius: 14px;
 }
-.weight-badge:active { transform: translate(2px, 2px); box-shadow: none; }
-.weight-badge.plain { cursor: default; box-shadow: none; }
-.weight-badge b { font-size: 20px; line-height: 1.1; font-weight: 800; }
-.weight-badge small { font-size: 13px; line-height: 1.2; font-weight: 600; opacity: .88; }
+.trend-stat:first-child { rotate: -1deg; }
+.trend-stat:last-child { rotate: 1deg; }
+.trend-stat.tinted { background: var(--fill); color: var(--on); }
+.trend-stat.interactive { cursor: pointer; }
+.trend-stat.interactive:active { transform: translate(2px, 2px); box-shadow: none; }
+.trend-stat-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; opacity: .88; }
+.trend-stat b { font-size: 22px; line-height: 1.15; font-weight: 800; overflow-wrap: anywhere; }
+.trend-stat small { font-size: 13px; font-weight: 600; opacity: .82; }
 
 /* Buttons */
 .button, .round {
@@ -302,9 +305,7 @@ label.button input.file { position: absolute; width: 1px; height: 1px; min-heigh
 
 /* Trends */
 .chips { display: flex; gap: 10px; margin-bottom: 18px; }
-.chips .button[aria-pressed=true] { background: var(--sunflower); color: var(--sunflower-ink); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px; }
-.tile b { display: block; font-size: 30px; line-height: 1.2; }
+.chips .button[aria-pressed=true] { background: var(--mint); color: var(--mint-ink); }
 .chart { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
 .chart text { fill: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
 .chart .strong { fill: var(--ink); font-weight: 700; }

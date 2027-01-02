@@ -621,58 +621,67 @@ function ticks(low, high, count) {
 }
 
 const daysBetween = (from, to) => Math.round((parseDay(to) - parseDay(from)) / 864e5);
-const table = (headings, rows) => h("details", { class: "more" }, h("summary", {}, "Show as a table"),
-  h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, headings.map((text) => h("th", { scope: "col" }, text)))),
-    h("tbody", {}, rows.map((row) => h("tr", {}, row.map((text) => h("td", {}, text))))))));
 
 const LEFT = 46, HEIGHT = 220, TOP = 12, BOTTOM = 190;
 let WIDTH = 520;  // narrower on a phone, so chart text stays readable
 
-const targetLegend = (label, dashed = true) => h("p", { class: "soft small target-legend" },
-  h("span", {}, `Target ${label}`),
-  dashed ? s("svg", { class: "target-swatch", viewBox: "0 0 28 6", width: 28, height: 6, "aria-hidden": "true" },
-    s("line", { x1: 0, x2: 28, y1: 3, y2: 3 })) : null);
+const targetSwatch = () => s("svg", { class: "target-swatch", viewBox: "0 0 24 6", width: 24, height: 6, "aria-hidden": "true" },
+  s("line", { x1: 0, x2: 24, y1: 3, y2: 3 }));
+
+function trendStatCard({ title, value, sub = null, colour = null, dashed = false, onclick = null, ariaLabel = null }) {
+  const attrs = {
+    class: `card trend-stat${colour ? " tinted" : ""}${onclick ? " interactive" : ""}`,
+    ...(colour ? { "--fill": `var(--${colour})`, "--on": `var(--${colour}-ink)` } : {}),
+  };
+  const label = h("span", { class: "trend-stat-label" }, title, dashed ? targetSwatch() : null);
+  const body = [label, h("b", { class: "number" }, value), sub ? h("small", {}, sub) : null];
+  if (onclick) return h("button", { ...attrs, type: "button", onclick, "aria-label": ariaLabel }, ...body);
+  return h("div", attrs, ...body);
+}
 
 function dayLabels(from, count, x) {
-  const every = count <= 7 ? 1 : count <= 31 ? 7 : 21;
+  const every = count <= 7 ? 1 : count <= 31 ? 7 : count <= 95 ? 21 : 60;
   return Array.from({ length: count }, (_, index) => index).filter((index) => (count - 1 - index) % every === 0).map((index) =>
     s("text", { x: x(index), y: BOTTOM + 21, "text-anchor": "middle", class: index === count - 1 ? "strong" : null },
       dayName(addDays(from, index), count <= 7 ? { weekday: "short" } : { month: "short", day: "numeric" })));
 }
 
-/** Daily columns for one metric, with its target as a dashed line. Calories count exercise in each day's budget. */
-function metricChart(history, id, title, today) {
+/** Daily columns for one metric, with iOS-style average/target cards above the chart. */
+function metricChart(history, id, title, today, note = null) {
   const count = daysBetween(history.from, history.to) + 1, isCalories = id === "calories", { label, colour } = info(id);
   const valueOf = (day) => (isCalories ? day.calories : day.nutrients[id]);
   const budgetOf = (day) => (isCalories ? (day.target ? day.target + day.exercise : null) : day.targets?.[id] ?? null);
   const words = (value) => withUnit(id, value);
   const days = history.days.filter((day) => valueOf(day) !== undefined);
+  const average = days.length ? days.reduce((sum, day) => sum + valueOf(day), 0) / days.length : null;
   const target = history.targets?.[id];
-  const targetText = target ? withUnit(id, target) : null;
-  const heading = h("div", { class: "chart-title" },
-    h("h2", {}, title),
-    targetText ? targetLegend(targetText, Boolean(days.length)) : null);
-  const card = h("section", { class: "card" }, h("div", { class: "chart-head" }, heading));
-  if (!days.length) return card.append(h("p", { class: "soft" }, isCalories ? "Nothing logged in these days yet." : `No ${label.toLowerCase()} recorded in these days yet.`)), card;
-  const marks = ticks(0, Math.max(...days.map(valueOf), target || 0, isCalories ? 500 : 1), 3);
-  const slot = (WIDTH - LEFT) / count, width = Math.min(28, slot * .7), y = (value) => BOTTOM - value / marks.at(-1) * (BOTTOM - TOP);
-  const x = (index) => LEFT + slot * (index + .5);
-  card.append(s("svg", { class: "chart", viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: "group", "aria-label": title, "--fill": isCalories ? null : `var(--${colour})` },
-    marks.map((mark) => [s("line", { class: "gridline", x1: LEFT, x2: WIDTH, y1: y(mark), y2: y(mark) }), s("text", { x: LEFT - 8, y: y(mark) + 4, "text-anchor": "end" }, amountOf(id, mark))]),
-    days.map((day) => {
-      const value = valueOf(day), budget = budgetOf(day), index = daysBetween(history.from, day.day), top = y(value), left = x(index) - width / 2, round = Math.min(4, width / 2, BOTTOM - top);
-      const name = `${dayName(day.day, { weekday: "short", month: "short", day: "numeric" })}${day.day === today ? ", so far" : ""}${budget ? `, target ${amountOf(id, budget)}` : ""}`;
-      return s("g", { tabindex: 0, role: "img", "aria-label": `${words(value)}, ${name}`, ...tipEvents(words(value), name) },
-        s("rect", { class: "hit", x: x(index) - slot / 2, y: TOP, width: slot, height: BOTTOM - TOP }),
-        // Going over is only a warning for calories: more protein or fibre can be the point.
-        s("path", { class: `column${isCalories && budget && value > budget ? " over" : ""}${width < 9 ? " thin" : ""}`,
-          d: `M${left} ${BOTTOM}V${top + round}q0 ${-round} ${round} ${-round}h${width - round * 2}q${round} 0 ${round} ${round}V${BOTTOM}Z` }));
-    }),
-    target ? s("line", { class: "target", x1: LEFT, x2: WIDTH, y1: y(target), y2: y(target) }) : null,
-    dayLabels(history.from, count, x)));
-  card.append(table(["Day", `${label} (${info(id).unit})`, "Target"],
-    days.toReversed().map((day) => [dayName(day.day), amountOf(id, valueOf(day)), budgetOf(day) ? amountOf(id, budgetOf(day)) : "–"])));
-  return card;
+  const stats = h("div", { class: "trend-stats" },
+    trendStatCard({ title: "Daily average", value: average === null ? "—" : words(average), colour }),
+    trendStatCard({ title: "Target", value: target ? words(target) : "None set", dashed: Boolean(target && days.length) }));
+  const card = h("section", { class: "card" });
+  if (!days.length) {
+    card.append(h("p", { class: "soft" }, isCalories ? "Nothing logged in these days yet." : `No ${label.toLowerCase()} recorded in these days yet.`));
+  } else {
+    const marks = ticks(0, Math.max(...days.map(valueOf), target || 0, isCalories ? 500 : 1), 3);
+    const slot = (WIDTH - LEFT) / count, width = Math.min(28, slot * .7), y = (value) => BOTTOM - value / marks.at(-1) * (BOTTOM - TOP);
+    const x = (index) => LEFT + slot * (index + .5);
+    card.append(s("svg", { class: "chart", viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: "group", "aria-label": title, "--fill": isCalories ? null : `var(--${colour})` },
+      marks.map((mark) => [s("line", { class: "gridline", x1: LEFT, x2: WIDTH, y1: y(mark), y2: y(mark) }), s("text", { x: LEFT - 8, y: y(mark) + 4, "text-anchor": "end" }, amountOf(id, mark))]),
+      days.map((day) => {
+        const value = valueOf(day), budget = budgetOf(day), index = daysBetween(history.from, day.day), top = y(value), left = x(index) - width / 2, round = Math.min(4, width / 2, BOTTOM - top);
+        const name = `${dayName(day.day, { weekday: "short", month: "short", day: "numeric" })}${day.day === today ? ", so far" : ""}${budget ? `, target ${amountOf(id, budget)}` : ""}`;
+        return s("g", { tabindex: 0, role: "img", "aria-label": `${words(value)}, ${name}`, ...tipEvents(words(value), name) },
+          s("rect", { class: "hit", x: x(index) - slot / 2, y: TOP, width: slot, height: BOTTOM - TOP }),
+          // Going over is only a warning for calories: more protein or fibre can be the point.
+          s("path", { class: `column${isCalories && budget && value > budget ? " over" : ""}${width < 9 ? " thin" : ""}`,
+            d: `M${left} ${BOTTOM}V${top + round}q0 ${-round} ${round} ${-round}h${width - round * 2}q${round} 0 ${round} ${round}V${BOTTOM}Z` }));
+      }),
+      target ? s("line", { class: "target", x1: LEFT, x2: WIDTH, y1: y(target), y2: y(target) }) : null,
+      dayLabels(history.from, count, x)));
+  }
+  return h("div", { class: "trend-section" },
+    h("div", { class: "trend-head" }, h("h2", {}, title), note ? h("span", { class: "soft small" }, note) : null),
+    stats, card);
 }
 const caloriesChart = (history, title, today) => metricChart(history, "calories", title, today);
 
@@ -691,46 +700,50 @@ function weightChart(history, title, day = null) {
   const targetValue = targetKg === null ? null : inUnit(targetKg);
   const latest = day?.weight ?? (points.length ? points.at(-1) : null);
   const sub = day?.weight ? weightTrendText(day.weight)
-    : latest ? dayName(latest.day, { month: "short", day: "numeric" }) : "";
-  const badge = day
-    ? h("button", { class: "weight-badge", type: "button", onclick: () => addWeight(day.day), "aria-label": latest ? `Weight ${weightText(latest.kg)}, log a weigh-in` : "Log weight" },
-        latest ? [h("b", { class: "number" }, weightText(latest.kg)), sub ? h("small", {}, sub) : null]
-          : h("b", {}, "+ Log weight"))
-    : latest
-      ? h("span", { class: "weight-badge plain" }, h("b", { class: "number" }, weightText(latest.kg)), sub ? h("small", {}, sub) : null)
-      : null;
+    : latest ? dayName(latest.day, { month: "short", day: "numeric" }) : (day ? "Tap to log" : null);
   const values = points.map((point) => point.value);
   const minVal = points.length ? Math.min(...values) : 0, maxVal = points.length ? Math.max(...values) : 0;
   const minSpan = weightUnit() === "lb" ? 10 : 5, readingSpan = Math.max(maxVal - minVal, minSpan);
   const showTargetLine = points.length >= 2 && targetValue !== null && targetValue >= minVal - readingSpan * 2 && targetValue <= maxVal + readingSpan * 2;
-  const heading = h("div", { class: "chart-title" },
-    h("h2", {}, title),
-    targetKg !== null ? targetLegend(weightText(targetKg), showTargetLine) : null);
-  const card = h("section", { class: "card" }, h("div", { class: "chart-head" }, heading, badge));
-  if (points.length < 2) {
-    return card.append(h("p", { class: "soft" }, points.length ? `One weigh-in so far: ${weightText(points[0].kg)}.` : "No weigh-ins in these days yet.")), card;
-  }
-  const low = showTargetLine ? Math.min(minVal, targetValue) : minVal;
-  const high = showTargetLine ? Math.max(maxVal, targetValue) : maxVal;
-  const marks = ticks(low - .3, high + .3, 3);
-  const count = daysBetween(history.from, history.to) + 1, right = WIDTH - 10;
-  const x = (index) => LEFT + 6 + (right - LEFT - 6) * index / Math.max(1, count - 1), y = (value) => BOTTOM - (value - marks[0]) / (marks.at(-1) - marks[0]) * (BOTTOM - TOP);
-  const places = points.map((point) => ({ ...point, x: x(daysBetween(history.from, point.day)), y: y(point.value) }));
-  const line = places.map((place, index) => `${index ? "L" : "M"}${place.x} ${place.y}`).join(""), last = places.at(-1);
-  const near = (index, step) => (places[index + step] ? (places[index].x + places[index + step].x) / 2 : places[index].x + step * 12);
-  card.append(s("svg", { class: "chart", viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: "group", "aria-label": title },
-    marks.map((mark) => [s("line", { class: "gridline", x1: LEFT, x2: WIDTH, y1: y(mark), y2: y(mark) }), s("text", { x: LEFT - 8, y: y(mark) + 4, "text-anchor": "end" }, plain(mark))]),
-    showTargetLine ? s("line", { class: "target", x1: LEFT, x2: WIDTH, y1: y(targetValue), y2: y(targetValue) }) : null,
-    s("path", { class: "weight-area", d: `${line}L${last.x} ${BOTTOM}L${places[0].x} ${BOTTOM}Z` }), s("path", { class: "weight-line", d: line }),
-    places.map((place, index) => {
-      const label = dayName(place.day, { weekday: "short", month: "short", day: "numeric" });
-      return s("g", { tabindex: 0, role: "img", "aria-label": `${weightText(place.kg)}, ${label}`, ...tipEvents(weightText(place.kg), label) },
-        s("rect", { class: "hit", x: near(index, -1), y: TOP, width: near(index, 1) - near(index, -1), height: BOTTOM - TOP }),
-        index === places.length - 1 || places.length <= 12 ? s("circle", { class: "dot", cx: place.x, cy: place.y, r: 5 }) : null);
+  const stats = h("div", { class: "trend-stats" },
+    trendStatCard({
+      title: "Last weight",
+      value: latest ? weightText(latest.kg) : "—",
+      sub,
+      colour: "sky",
+      onclick: day ? () => addWeight(day.day) : null,
+      ariaLabel: day ? (latest ? `Last weight ${weightText(latest.kg)}, log a weigh-in` : "Log weight") : null,
     }),
-    dayLabels(history.from, count, x)));
-  card.append(table(["Day", "Weight"], places.toReversed().map((place) => [dayName(place.day), weightText(place.kg)])));
-  return card;
+    trendStatCard({
+      title: "Target",
+      value: targetKg !== null ? weightText(targetKg) : "None set",
+      dashed: showTargetLine,
+    }));
+  const card = h("section", { class: "card" });
+  if (points.length < 2) {
+    card.append(h("p", { class: "soft" }, points.length ? `One weigh-in so far: ${weightText(points[0].kg)}.` : "No weigh-ins in these days yet."));
+  } else {
+    const low = showTargetLine ? Math.min(minVal, targetValue) : minVal;
+    const high = showTargetLine ? Math.max(maxVal, targetValue) : maxVal;
+    const marks = ticks(low - .3, high + .3, 3);
+    const count = daysBetween(history.from, history.to) + 1, right = WIDTH - 10;
+    const x = (index) => LEFT + 6 + (right - LEFT - 6) * index / Math.max(1, count - 1), y = (value) => BOTTOM - (value - marks[0]) / (marks.at(-1) - marks[0]) * (BOTTOM - TOP);
+    const places = points.map((point) => ({ ...point, x: x(daysBetween(history.from, point.day)), y: y(point.value) }));
+    const line = places.map((place, index) => `${index ? "L" : "M"}${place.x} ${place.y}`).join(""), last = places.at(-1);
+    const near = (index, step) => (places[index + step] ? (places[index].x + places[index + step].x) / 2 : places[index].x + step * 12);
+    card.append(s("svg", { class: "chart", viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: "group", "aria-label": title },
+      marks.map((mark) => [s("line", { class: "gridline", x1: LEFT, x2: WIDTH, y1: y(mark), y2: y(mark) }), s("text", { x: LEFT - 8, y: y(mark) + 4, "text-anchor": "end" }, plain(mark))]),
+      showTargetLine ? s("line", { class: "target", x1: LEFT, x2: WIDTH, y1: y(targetValue), y2: y(targetValue) }) : null,
+      s("path", { class: "weight-area", d: `${line}L${last.x} ${BOTTOM}L${places[0].x} ${BOTTOM}Z` }), s("path", { class: "weight-line", d: line }),
+      places.map((place, index) => {
+        const label = dayName(place.day, { weekday: "short", month: "short", day: "numeric" });
+        return s("g", { tabindex: 0, role: "img", "aria-label": `${weightText(place.kg)}, ${label}`, ...tipEvents(weightText(place.kg), label) },
+          s("rect", { class: "hit", x: near(index, -1), y: TOP, width: near(index, 1) - near(index, -1), height: BOTTOM - TOP }),
+          index === places.length - 1 || places.length <= 12 ? s("circle", { class: "dot", cx: place.x, cy: place.y, r: 5 }) : null);
+      }),
+      dayLabels(history.from, count, x)));
+  }
+  return h("div", { class: "trend-section" }, h("div", { class: "trend-head" }, h("h2", {}, title)), stats, card);
 }
 
 // MARK: Chat. The person's own agent answers, and logs what they ate.
@@ -1225,21 +1238,18 @@ async function mealsPage(wanted) {
 }
 
 async function trendsPage() {
-  const range = [7, 30, 90].includes(Number(store.get("range"))) ? Number(store.get("range")) : 30;
-  const { today, dashboard: metrics } = await getDay();
+  const ranges = [[7, "7D"], [30, "30D"], [90, "90D"], [365, "All"]];
+  const range = ranges.some(([days]) => days === Number(store.get("range"))) ? Number(store.get("range")) : 7;
+  const day = await getDay();
+  const { today, dashboard: metrics } = day;
   const history = await api("GET", `/api/history?from=${addDays(today, 1 - range)}&to=${today}`);
-  const complete = history.days.filter((day) => day.day !== today && !day.partial.includes("protein") && day.nutrients.protein !== undefined);
-  const first = history.weights[0], last = history.weights.at(-1), change = first && last && first !== last ? inUnit(last.kg - first.kg) : null;
-  const tile = (label, value, detail) => h("section", { class: "card tile" }, h("p", {}, label), h("b", {}, value), h("p", { class: "soft small" }, detail));
   return [
-    h("div", { class: "bar" }, h("h1", {}, "Trends")),
-    h("div", { class: "chips", role: "group", "aria-label": "Range" }, [7, 30, 90].map((days) => h("button", { class: "button", "aria-pressed": String(days === range), onclick: () => { store.set("range", days); draw(); } }, `${days} days`))),
-    h("div", { class: "stack" },
-      h("div", { class: "tiles" },
-        tile("Average calories", history.averageCalories === null ? "–" : `${whole(history.averageCalories)} cal`, history.averagedDays ? `${history.averagedDays} logged ${history.averagedDays === 1 ? "day" : "days"}, not counting today` : "No full days logged yet"),
-        tile("Average protein", complete.length ? `${whole(complete.reduce((sum, day) => sum + day.nutrients.protein, 0) / complete.length)} g` : "–", complete.length ? `${complete.length} ${complete.length === 1 ? "day" : "days"} where every food lists it` : "No days where every food lists it"),
-        tile("Weight change", change === null ? "–" : `${change > 0 ? "+" : change < 0 ? "−" : ""}${Math.abs(change).toFixed(1)} ${weightUnit()}`, change === null ? "Needs two weigh-ins" : `Since ${dayName(first.day, { month: "short", day: "numeric" })}`)),
-      h("div", { class: "columns" }, metrics.map(({ nutrient }) => metricChart(history, nutrient, info(nutrient).label, today)), weightChart(history, "Weight"))),
+    h("div", { class: "bar" }, h("h1", {}, "Trends"), h("button", { class: "button", type: "button", onclick: () => customize(day) }, "Customize")),
+    h("div", { class: "chips", role: "group", "aria-label": "Range" }, ranges.map(([days, label]) =>
+      h("button", { class: "button", "aria-pressed": String(days === range), onclick: () => { store.set("range", days); draw(); } }, label))),
+    h("div", { class: "columns" },
+      metrics.map(({ nutrient }) => metricChart(history, nutrient, info(nutrient).label, today, nutrient === "calories" ? null : `${info(nutrient).unit} per day`)),
+      weightChart(history, "Weight", day)),
   ];
 }
 
