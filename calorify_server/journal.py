@@ -1090,8 +1090,8 @@ class Journal:
         exercise = self.exercise(first, last)
         logged = [{"day": day, **totals(items), "target": (targets := self.targets(day)).get("calories"), "targets": targets,
                    "exercise": exercise.get(day, 0)} for day, items in sorted(days.items())]
-        # Today is still being eaten, so it would drag the average down.
-        complete = [day["calories"] for day in logged if day["day"] != self.day()]
+        # Today and planned future days aren't finished yet, so they don't skew past averages.
+        complete = [day["calories"] for day in logged if day["day"] < self.day()]
         return {"from": first, "to": last, "days": logged, "targets": self.targets(last), "weights": self.weights(first, last),
                 "targetWeightKg": self.target_weight_kg(),
                 "averageCalories": round(sum(complete) / len(complete)) if complete else None,

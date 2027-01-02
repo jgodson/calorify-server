@@ -1128,7 +1128,6 @@ function weightCard(day) {
 function openDatePicker(day, page) {
   const go = (to) => { location.hash = to === day.today ? `#/${page}` : `#/${page}/${to}`; };
   const [startYear, startMonth] = day.day.split("-").map(Number);
-  const [todayYear, todayMonth] = day.today.split("-").map(Number);
   let viewYear = startYear, viewMonth = startMonth;
 
   openDialog("Choose date", null, (close) => {
@@ -1145,7 +1144,6 @@ function openDatePicker(day, page) {
     const renderMonth = () => {
       monthLabel.textContent = new Intl.DateTimeFormat("en-CA", { month: "long", year: "numeric", timeZone: "UTC" })
         .format(new Date(Date.UTC(viewYear, viewMonth - 1, 1)));
-      nextBtn.disabled = viewYear > todayYear || (viewYear === todayYear && viewMonth >= todayMonth);
       const firstWeekday = new Date(Date.UTC(viewYear, viewMonth - 1, 1)).getUTCDay();
       const daysInMonth = new Date(Date.UTC(viewYear, viewMonth, 0)).getUTCDate();
       const cells = [];
@@ -1155,11 +1153,9 @@ function openDatePicker(day, page) {
         const classes = ["cal-day", "number"];
         if (iso === day.day) classes.push("selected");
         if (iso === day.today) classes.push("today");
-        const isFuture = iso > day.today;
         cells.push(h("button", {
           class: classes.join(" "),
           type: "button",
-          disabled: isFuture,
           "aria-current": iso === day.day ? "date" : null,
           onclick: () => { close(); if (iso !== day.day) go(iso); },
         }, String(d)));
@@ -1194,7 +1190,7 @@ function dayBar(day, page) {
       h("button", { class: "day-pick", type: "button", title: "Jump to a date", onclick: () => openDatePicker(day, page) },
         h("span", { class: "day-pick-main" }, mainText, calIcon),
         subText ? h("span", { class: "day-pick-sub" }, subText) : null)),
-    h("button", { class: "round", "aria-label": "Next day", disabled: day.day >= day.today, onclick: () => go(addDays(day.day, 1)) }, "›"));
+    h("button", { class: "round", "aria-label": "Next day", onclick: () => go(addDays(day.day, 1)) }, "›"));
 }
 
 async function todayPage(wanted) {
