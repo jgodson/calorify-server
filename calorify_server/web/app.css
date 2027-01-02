@@ -112,6 +112,8 @@ main { max-width: 1140px; margin: 0 auto; padding: 16px max(16px, env(safe-area-
 .hero .what { font-size: 21px; font-weight: 700; margin: 4px 0; }
 .hero-text { display: grid; gap: 4px; flex: 1; min-width: 0; }
 .hero-text .what { margin: 0; }
+.hero-target { font-size: 17px; font-weight: 700; }
+.hero-status { font-size: 21px; font-weight: 800; line-height: 1.2; margin-top: 2px; }
 .hero .track, .tile-metric .track { margin-top: 6px; background: #fff; }
 .hero .track i, .tile-metric .track i { border-color: var(--on); }
 .cookie { width: min(38%, 160px); flex: none; overflow: visible; }
@@ -119,6 +121,8 @@ main { max-width: 1140px; margin: 0 auto; padding: 16px max(16px, env(safe-area-
 .tile-metric { display: grid; align-content: start; gap: 2px; padding: 14px; background: var(--fill); color: var(--on); }
 .tile-metric > p:first-child { font-weight: 700; }
 .tile-metric b { font-size: 26px; line-height: 1.2; font-weight: 800; overflow-wrap: anywhere; }
+.tile-target { font-size: 14px; font-weight: 700; }
+.tile-status { font-size: 16px; font-weight: 800; line-height: 1.2; margin-top: 2px; }
 .featured .tile-metric:nth-child(4n+1) { rotate: -1deg; }
 .featured .tile-metric:nth-child(4n+2) { rotate: 1deg; }
 .featured .tile-metric:nth-child(4n+3) { rotate: 1deg; }

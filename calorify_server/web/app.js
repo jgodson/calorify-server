@@ -922,40 +922,52 @@ const part = (value, target) => (target ? Math.min(100, Math.max(0, (value || 0)
 const bar = (value, target, fill) => h("span", { class: `track${part(value, target) ? "" : " empty"}` }, h("i", { "--part": `${part(value, target)}%`, "--fill": fill }));
 const paint = (id) => ({ "--fill": `var(--${info(id).colour})`, "--on": `var(--${info(id).colour}-ink)` });
 
+function metricGoalStatus(id, value, target) {
+  if (value === null) return "No value recorded for this day";
+  const gap = id === "calories" ? Math.round(target - value) : target - value;
+  if (gap > 0) return id === "calories" ? `${whole(gap)} cal left` : `${withUnit(id, gap)} to target`;
+  if (gap < 0) return id === "calories" ? `${whole(-gap)} cal over` : `${withUnit(id, -gap)} over target`;
+  return "Target reached";
+}
+
 function heroCard(day, id) {
   const { label } = info(id), value = recorded(day, id);
   if (id === "calories") {
     // Exercise raises the day's budget, as it does in the app.
     const { exercise } = day, target = day.targets.calories, budget = target + exercise, eaten = day.eaten.calories;
-    const gap = target ? Math.round(budget - eaten) : null;
     return h("section", { class: "card hero", ...paint(id) },
       h("div", { class: "hero-text" },
         h("p", { class: "what" }, label),
         h("strong", {}, day.entryCount ? whole(eaten) : "—"),
         target
-          ? h("p", {}, `of ${whole(budget)} cal${exercise >= .5 ? ` (${whole(target)} + ${whole(exercise)} exercise)` : ""}`)
+          ? h("p", { class: "hero-target" }, `of ${whole(budget)} cal${exercise >= .5 ? ` (${whole(target)} + ${whole(exercise)} exercise)` : ""}`)
           : h("button", { class: "link", onclick: () => customize(day) }, "Set a daily target"),
         target ? [
           bar(eaten, budget, "var(--on)"),
-          h("p", { class: "small" }, !day.entryCount ? "No value recorded for this day"
-            : gap > 0 ? `${whole(gap)} cal left` : gap < 0 ? `${whole(-gap)} cal over` : "Target reached"),
+          h("p", { class: day.entryCount ? "hero-status number" : "small" }, metricGoalStatus(id, day.entryCount ? eaten : null, budget)),
         ] : null),
       cookie(target ? eaten / budget : 0));
   }
-  const target = day.targets[id], gap = target && value !== null ? target - value : null;
+  const target = day.targets[id];
   return h("section", { class: "card hero", ...paint(id) },
     h("div", { class: "hero-text" }, h("p", { class: "what" }, label), h("strong", {}, value === null ? "—" : amountOf(id, value)),
-      h("p", {}, target ? `of ${withUnit(id, target)}` : value === null ? "Nothing recorded" : info(id).unit),
-      target ? [bar(value, target, "var(--on)"), h("p", { class: "small" }, value === null ? "Nothing recorded this day"
-        : gap > 0 ? `${withUnit(id, gap)} to target` : gap < 0 ? `${withUnit(id, -gap)} over target` : "Target reached")] : null),
+      h("p", { class: target ? "hero-target" : "" }, target ? `of ${withUnit(id, target)}` : value === null ? "Nothing recorded" : info(id).unit),
+      target ? [bar(value, target, "var(--on)"), h("p", { class: value === null ? "small" : "hero-status number" }, metricGoalStatus(id, value, target))] : null),
     cookie(target ? (value || 0) / target : 0));
 }
 
 function featuredTile(day, id) {
-  const { label } = info(id), value = recorded(day, id), target = day.targets[id];
-  return h("section", { class: "card tile-metric", ...paint(id) }, h("p", {}, label), h("b", {}, value === null ? "—" : withUnit(id, value)),
+  const { label } = info(id), value = recorded(day, id);
+  const baseTarget = day.targets[id];
+  const target = id === "calories" && baseTarget ? baseTarget + (day.exercise || 0) : baseTarget;
+  return h("section", { class: "card tile-metric", ...paint(id) },
+    h("p", {}, label),
+    h("b", {}, value === null ? "—" : withUnit(id, value)),
+    target ? h("p", { class: "tile-target" }, `of ${withUnit(id, target)}`) : null,
     target ? bar(value, target, "var(--on)") : null,
-    h("p", { class: "small" }, value === null ? "Nothing recorded" : target ? `of ${withUnit(id, target)}` : "No target set"));
+    target
+      ? h("p", { class: value === null ? "small" : "tile-status number" }, value === null ? "Nothing recorded" : metricGoalStatus(id, value, target))
+      : h("p", { class: "small" }, value === null ? "Nothing recorded" : "No target set"));
 }
 
 const compactRow = (day, id) => {
