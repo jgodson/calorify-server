@@ -1129,8 +1129,43 @@ function weightCard(day) {
 function dayBar(day, page) {
   const isToday = day.day === day.today;
   const go = (to) => { location.hash = to === day.today ? `#/${page}` : `#/${page}/${to}`; };
-  return h("div", { class: "bar" }, h("button", { class: "round", "aria-label": "Previous day", onclick: () => go(addDays(day.day, -1)) }, "‹"),
-    h("h1", {}, dayName(day.day), isToday ? null : h("a", { class: "back small", href: `#/${page}` }, "Go to today")),
+  const picker = h("input", {
+    type: "date",
+    class: "day-pick-input",
+    value: day.day,
+    max: day.today,
+    "aria-label": "Choose date",
+    onchange: () => { if (picker.value && picker.value !== day.day) go(picker.value); },
+  });
+  const openPicker = () => {
+    if (typeof picker.showPicker === "function") {
+      try { picker.showPicker(); return; } catch {}
+    }
+    openDialog("Choose date", null, (close) => {
+      const input = h("input", { type: "date", value: day.day, max: day.today, required: true });
+      return h("form", {
+        onsubmit: (event) => {
+          event.preventDefault();
+          if (input.value) { close(); go(input.value); }
+        },
+      },
+        field("Date", input),
+        h("div", { class: "actions" },
+          isToday ? h("span") : h("button", { class: "button", type: "button", onclick: () => { close(); go(day.today); } }, "Today"),
+          h("button", { class: "button main" }, "Go")));
+    });
+  };
+  const calIcon = s("svg", { viewBox: "0 0 18 18", width: 16, height: 16, "aria-hidden": "true" },
+    s("rect", { x: 2, y: 3.5, width: 14, height: 12.5, rx: 2.5, fill: "none", stroke: "currentColor", "stroke-width": 1.8 }),
+    s("path", { d: "M2 7.5h14M6 1.8v3M12 1.8v3", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round" }));
+  return h("div", { class: "bar" },
+    h("button", { class: "round", "aria-label": "Previous day", onclick: () => go(addDays(day.day, -1)) }, "‹"),
+    h("div", { class: "day-title" },
+      h("h1", {},
+        h("button", { class: "day-pick", type: "button", title: "Jump to a date", onclick: openPicker },
+          dayName(day.day), calIcon),
+        picker),
+      isToday ? null : h("a", { class: "back small", href: `#/${page}` }, "Go to today")),
     h("button", { class: "round", "aria-label": "Next day", disabled: day.day >= day.today, onclick: () => go(addDays(day.day, 1)) }, "›"));
 }
 

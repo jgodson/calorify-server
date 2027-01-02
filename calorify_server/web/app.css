@@ -67,7 +67,16 @@ main { max-width: 1140px; margin: 0 auto; padding: 16px max(16px, env(safe-area-
 .top nav a[aria-current] { background: var(--sunflower); color: var(--sunflower-ink); border-color: var(--outline); box-shadow: 2px 2px 0 var(--outline); }
 
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.bar h1 { font-size: 22px; text-align: center; }
+.bar h1 { position: relative; font-size: 22px; text-align: center; }
+.day-title { display: grid; justify-items: center; }
+.day-pick {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 4px 10px;
+  background: none; border: 2px solid transparent; border-radius: 12px; font: inherit; cursor: pointer;
+}
+.day-pick:hover { background: var(--card); border-color: var(--outline); box-shadow: 2px 2px 0 var(--outline); }
+.day-pick:active { transform: translate(1px, 1px); box-shadow: none; }
+.day-pick svg { flex: none; color: var(--soft); }
+.day-pick-input { position: absolute; left: 50%; top: 100%; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .bar .back { display: block; font-weight: 600; }
 .columns, .stack { display: grid; gap: 18px; align-content: start; min-width: 0; }
 .wide-only { display: none; }
