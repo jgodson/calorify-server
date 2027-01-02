@@ -37,7 +37,6 @@ const h = (tag, attributes, ...children) => make(null, tag, attributes, children
 const s = (tag, attributes, ...children) => make(SVG, tag, attributes, children);
 
 const whole = (value) => Math.round(value).toLocaleString("en-CA");
-const listOf = (words) => new Intl.ListFormat("en-CA", { type: "disjunction" }).format(words);
 const plain = (value) => Number(value.toFixed(2)).toLocaleString("en-CA");
 /** A metric's name, unit and colour. Calories aren't in the server's nutrient list. */
 const info = (id) => ({ ...(id === "calories" ? { label: "Calories", unit: "cal" } : nutrients[id] || { label: id, unit: "" }), colour: COLOURS[id] || "lilac" });
@@ -982,9 +981,9 @@ function dashboard(day) {
   const pick = (size) => metrics.filter((metric) => metric.size === size).map(({ nutrient }) => nutrient);
   const [hero] = pick("hero"), featured = pick("featured"), compact = pick("compact");
   const extra = Object.entries(nutrients).filter(([id]) => id in day.eaten.nutrients && !chosen.has(id));
-  const incomplete = metrics.filter(({ nutrient }) => day.entryCount && day.eaten.partial.includes(nutrient)).map(({ nutrient }) => info(nutrient).label.toLowerCase());
+  const hasIncomplete = day.entryCount && metrics.some(({ nutrient }) => day.eaten.partial.includes(nutrient));
   const notes = [
-    incomplete.length ? h("p", { class: "soft small" }, `Some foods don't list ${listOf(incomplete)}, so the real total is higher.`) : null,
+    hasIncomplete ? h("p", { class: "soft small" }, "Values are based on entries and may be incomplete.") : null,
     extra.length ? h("details", { class: "more" }, h("summary", {}, "More nutrients"), nutrientList(day.eaten.nutrients, extra)) : null,
   ].filter(Boolean);
   return [
