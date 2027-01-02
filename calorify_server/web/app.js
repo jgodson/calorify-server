@@ -687,11 +687,12 @@ const caloriesChart = (history, title, today) => metricChart(history, "calories"
 
 function formatWeightDelta(deltaKg, rangeDays = 7) {
   const delta = inUnit(deltaKg);
-  if (Math.abs(delta) < .05) {
-    return rangeDays === 7 ? "same as last week" : `same over ${rangeDays} days`;
-  }
-  const suffix = rangeDays === 7 ? "this week" : `last ${rangeDays} days`;
-  return `${delta < 0 ? "↓" : "↑"} ${Math.abs(delta).toFixed(1)} ${weightUnit()} ${suffix}`;
+  const window = rangeDays === 7 ? "past week"
+    : rangeDays === 30 ? "past month"
+    : rangeDays === 365 ? "past year"
+    : `past ${rangeDays} days`;
+  if (Math.abs(delta) < .05) return `same over ${window}`;
+  return `${delta < 0 ? "↓" : "↑"} ${Math.abs(delta).toFixed(1)} ${weightUnit()} ${window}`;
 }
 
 function weightTrendText(weight) {
