@@ -1178,18 +1178,22 @@ function openDatePicker(day, page) {
 
 /** The day's name with arrows to the days either side. Today and Meals share the day, as in the app. */
 function dayBar(day, page) {
-  const isToday = day.day === day.today;
   const go = (to) => { location.hash = to === day.today ? `#/${page}` : `#/${page}/${to}`; };
+  const relativeLabel = day.day === day.today ? "Today"
+    : day.day === addDays(day.today, -1) ? "Yesterday"
+    : day.day === addDays(day.today, 1) ? "Tomorrow"
+    : null;
+  const mainText = relativeLabel || dayName(day.day, { weekday: "short", month: "short", day: "numeric" });
+  const subText = relativeLabel ? dayName(day.day, { month: "short", day: "numeric", year: "numeric" }) : null;
   const calIcon = s("svg", { viewBox: "0 0 18 18", width: 16, height: 16, "aria-hidden": "true" },
     s("rect", { x: 2, y: 3.5, width: 14, height: 12.5, rx: 2.5, fill: "none", stroke: "currentColor", "stroke-width": 1.8 }),
     s("path", { d: "M2 7.5h14M6 1.8v3M12 1.8v3", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round" }));
   return h("div", { class: "bar" },
     h("button", { class: "round", "aria-label": "Previous day", onclick: () => go(addDays(day.day, -1)) }, "‹"),
-    h("div", { class: "day-title" },
-      h("h1", {},
-        h("button", { class: "day-pick", type: "button", title: "Jump to a date", onclick: () => openDatePicker(day, page) },
-          dayName(day.day), calIcon)),
-      isToday ? null : h("a", { class: "back small", href: `#/${page}` }, "Go to today")),
+    h("h1", {},
+      h("button", { class: "day-pick", type: "button", title: "Jump to a date", onclick: () => openDatePicker(day, page) },
+        h("span", { class: "day-pick-main" }, mainText, calIcon),
+        subText ? h("span", { class: "day-pick-sub" }, subText) : null)),
     h("button", { class: "round", "aria-label": "Next day", disabled: day.day >= day.today, onclick: () => go(addDays(day.day, 1)) }, "›"));
 }
 

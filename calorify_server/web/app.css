@@ -68,15 +68,15 @@ main { max-width: 1140px; margin: 0 auto; padding: 16px max(16px, env(safe-area-
 
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .bar h1 { position: relative; font-size: 22px; text-align: center; }
-.day-title { display: grid; justify-items: center; }
 .day-pick {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 4px 10px;
+  display: inline-grid; justify-items: center; gap: 2px; padding: 4px 12px;
   background: none; border: 2px solid transparent; border-radius: 12px; font: inherit; cursor: pointer;
 }
+.day-pick-main { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.day-pick-sub { font-size: 13px; font-weight: 600; color: var(--soft); line-height: 1.2; }
 .day-pick:hover { background: var(--card); border-color: var(--outline); box-shadow: 2px 2px 0 var(--outline); }
 .day-pick:active { transform: translate(1px, 1px); box-shadow: none; }
 .day-pick svg { flex: none; color: var(--soft); }
-.bar .back { display: block; font-weight: 600; }
 
 /* Custom calendar date picker modal */
 .cal-picker { display: grid; gap: 14px; }
