@@ -685,22 +685,40 @@ function metricChart(history, id, title, today, note = null) {
 }
 const caloriesChart = (history, title, today) => metricChart(history, "calories", title, today);
 
+function formatWeightDelta(deltaKg, rangeDays = 7) {
+  const delta = inUnit(deltaKg);
+  if (Math.abs(delta) < .05) {
+    return rangeDays === 7 ? "same as last week" : `same over ${rangeDays} days`;
+  }
+  const suffix = rangeDays === 7 ? "this week" : `last ${rangeDays} days`;
+  return `${delta < 0 ? "↓" : "↑"} ${Math.abs(delta).toFixed(1)} ${weightUnit()} ${suffix}`;
+}
+
 function weightTrendText(weight) {
   if (!weight) return "";
   const change = weight.weekChange;
   if (change === null || change === undefined) return dayName(weight.day, { month: "short", day: "numeric" });
-  return Math.abs(inUnit(change)) < .05
-    ? "same as last week"
-    : `${change < 0 ? "↓" : "↑"} ${Math.abs(inUnit(change)).toFixed(1)} ${weightUnit()} this week`;
+  return formatWeightDelta(change, 7);
 }
 
-function weightChart(history, title, day = null) {
+function weightChart(history, title, day = null, rangeDays = null) {
   const points = history.weights.map((point) => ({ ...point, value: inUnit(point.kg) }));
   const targetKg = day?.targetWeightKg ?? history.targetWeightKg ?? null;
   const targetValue = targetKg === null ? null : inUnit(targetKg);
   const latest = day?.weight ?? (points.length ? points.at(-1) : null);
-  const sub = day?.weight ? weightTrendText(day.weight)
-    : latest ? dayName(latest.day, { month: "short", day: "numeric" }) : (day ? "Tap to log" : null);
+  let sub;
+  if (rangeDays !== null) {
+    if (rangeDays === 7 && day?.weight && day.weight.weekChange !== null && day.weight.weekChange !== undefined) {
+      sub = formatWeightDelta(day.weight.weekChange, 7);
+    } else if (points.length >= 2) {
+      sub = formatWeightDelta(points.at(-1).kg - points[0].kg, rangeDays);
+    } else {
+      sub = latest ? dayName(latest.day, { month: "short", day: "numeric" }) : (day ? "Tap to log" : null);
+    }
+  } else {
+    sub = day?.weight ? weightTrendText(day.weight)
+      : latest ? dayName(latest.day, { month: "short", day: "numeric" }) : (day ? "Tap to log" : null);
+  }
   const values = points.map((point) => point.value);
   const minVal = points.length ? Math.min(...values) : 0, maxVal = points.length ? Math.max(...values) : 0;
   const minSpan = weightUnit() === "lb" ? 10 : 5, readingSpan = Math.max(maxVal - minVal, minSpan);
@@ -1238,7 +1256,7 @@ async function mealsPage(wanted) {
 }
 
 async function trendsPage() {
-  const ranges = [[7, "7D"], [30, "30D"], [90, "90D"], [365, "All"]];
+  const ranges = [[7, "7D"], [30, "30D"], [90, "90D"], [365, "365D"]];
   const range = ranges.some(([days]) => days === Number(store.get("range"))) ? Number(store.get("range")) : 7;
   const day = await getDay();
   const { today, dashboard: metrics } = day;
@@ -1249,7 +1267,7 @@ async function trendsPage() {
       h("button", { class: "button", "aria-pressed": String(days === range), onclick: () => { store.set("range", days); draw(); } }, label))),
     h("div", { class: "columns" },
       metrics.map(({ nutrient }) => metricChart(history, nutrient, info(nutrient).label, today, nutrient === "calories" ? null : `${info(nutrient).unit} per day`)),
-      weightChart(history, "Weight", day)),
+      weightChart(history, "Weight", day, range)),
   ];
 }
 
