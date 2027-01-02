@@ -300,7 +300,7 @@ td:first-child, th:first-child { text-align: left; }
 .tooltip b { display: block; font-size: 17px; }
 
 /* Forms and dialogs */
-dialog { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px; color: var(--ink); background: var(--card); border: var(--edge); border-radius: 18px; box-shadow: 5px 5px 0 var(--outline); }
+dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px; color: var(--ink); background: var(--card); border: var(--edge); border-radius: 18px; box-shadow: 5px 5px 0 var(--outline); }
 dialog::backdrop { background: rgb(20 20 18 / .5); }
 .dialog-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 14px; }
 .dialog-head h2 { font-size: 22px; overflow-wrap: anywhere; }
@@ -344,6 +344,7 @@ label.check input { width: 22px; height: 22px; accent-color: #1d9e75; }
   .chat-fab { right: 24px; bottom: 24px; }
   .chat-popup { right: 24px; bottom: 24px; }
   .toast { bottom: 28px; }
+  dialog { padding: 24px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .track i { transition: width .4s; }
